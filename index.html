@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rhythmfv</title>
+<meta name="description" content="rhythmfv: a small corner of the internet with a beat. Tap the steps and press play.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#101820;--step:#1e2b38;--on:#ffb400;--text:#e8eef2;--muted:#8fa3b3}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:"Bricolage Grotesque",system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:clamp(1.25rem,5vw,4rem);line-height:1.5}
+main{max-width:56rem;width:100%;margin:0 auto}
+h1{font-size:clamp(3rem,13vw,9rem);font-weight:800;letter-spacing:-.04em;line-height:.9;margin:0 0 1.25rem}
+p{color:var(--muted);max-width:34rem;margin:0 0 2.5rem;font-size:1.125rem}
+.grid{display:grid;grid-template-columns:repeat(16,1fr);gap:clamp(3px,.8vw,8px);margin-bottom:1.5rem}
+.grid button{aspect-ratio:1/1.6;border:0;border-radius:4px;background:var(--step);cursor:pointer;padding:0;transition:background .08s,transform .08s}
+.grid button:nth-child(4n+1){background:#263646}
+.grid button[aria-pressed=true]{background:var(--on)}
+.grid button.now{transform:translateY(-6px);outline:2px solid var(--text)}
+.grid button:focus-visible,.ctl button:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+.ctl{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.ctl button{font:inherit;font-weight:700;background:var(--on);color:#101820;border:0;border-radius:999px;padding:.7rem 1.6rem;cursor:pointer}
+.ctl label{color:var(--muted);display:flex;gap:.6rem;align-items:center}
+input[type=range]{accent-color:var(--on)}
+footer{margin-top:3rem;color:var(--muted);font-size:.9rem}
+@media (prefers-reduced-motion:reduce){.grid button{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>rhythmfv</h1>
+  <p>A small corner of the internet with a beat. Tap the steps to build a pattern, then press play.</p>
+  <div class="grid" id="grid" role="group" aria-label="16-step pattern"></div>
+  <div class="ctl">
+    <button id="play" type="button">Play</button>
+    <label>Tempo <input id="bpm" type="range" min="70" max="180" value="110"> <span id="bpmv">110</span></label>
+  </div>
+  <footer>© <span id="yr"></span> rhythmfv</footer>
+</main>
+<script>
+(function(){
+  var N=16, steps=[], grid=document.getElementById('grid');
+  var pattern=[1,0,0,0,1,0,1,0,1,0,0,1,1,0,1,0];
+  for(var i=0;i<N;i++){
+    var b=document.createElement('button');
+    b.type='button';b.setAttribute('aria-label','Step '+(i+1));
+    b.setAttribute('aria-pressed',pattern[i]?'true':'false');
+    (function(i,b){b.addEventListener('click',function(){
+      pattern[i]=pattern[i]?0:1;b.setAttribute('aria-pressed',pattern[i]?'true':'false');
+    });})(i,b);
+    grid.appendChild(b);steps.push(b);
+  }
+  var ctx=null,timer=null,pos=0,playing=false;
+  var bpm=document.getElementById('bpm'),bpmv=document.getElementById('bpmv'),play=document.getElementById('play');
+  bpm.addEventListener('input',function(){bpmv.textContent=bpm.value;if(playing){stop();start();}});
+  function tick(){
+    steps.forEach(function(s){s.classList.remove('now');});
+    steps[pos].classList.add('now');
+    if(pattern[pos]){
+      var o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;
+      o.type='triangle';o.frequency.setValueAtTime(pos%4===0?180:300,t);
+      o.frequency.exponentialRampToValueAtTime(60,t+.15);
+      g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);
+      o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+.2);
+    }
+    pos=(pos+1)%N;
+  }
+  function start(){
+    if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();}
+    if(ctx.state==='suspended'){ctx.resume();}
+    playing=true;play.textContent='Stop';
+    timer=setInterval(tick,60000/bpm.value/4);
+  }
+  function stop(){
+    clearInterval(timer);playing=false;play.textContent='Play';
+    steps.forEach(function(s){s.classList.remove('now');});pos=0;
+  }
+  play.addEventListener('click',function(){playing?stop():start();});
+  document.getElementById('yr').textContent=new Date().getFullYear();
+})();
+</script>
+</body>
+</html>
